@@ -1,0 +1,66 @@
+name: TaskFlow CD
+
+on:
+  workflow_run:
+    workflows: ["TaskFlow CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Set up SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.EC2_SSH_KEY }}
+
+      - name: Trust EC2 host key
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
+
+      - name: Deploy tested commit to EC2
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          ssh "$EC2_USER@$EC2_HOST" "DEPLOY_SHA=$DEPLOY_SHA bash -s" <<'REMOTE'
+          set -euo pipefail
+
+          cd ~/taskflow-microservices
+
+          git fetch origin main
+          git reset --hard "$DEPLOY_SHA"
+
+          sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=${DEPLOY_SHA}/" .env
+
+          docker compose -f docker-compose.prod.yml pull
+
+          docker compose -f docker-compose.prod.yml run --rm auth-api alembic upgrade head
+          docker compose -f docker-compose.prod.yml run --rm task-api alembic upgrade head
+
+          docker compose -f docker-compose.prod.yml up -d
+
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent http://localhost/health; then
+              echo "Deployment health check passed."
+              exit 0
+            fi
+            sleep 5
+          done
+
+          echo "Deployment health check failed."
+          docker compose -f docker-compose.prod.yml ps
+          exit 1
+          REMOTE
