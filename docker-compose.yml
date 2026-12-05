@@ -112,13 +112,7 @@ services:
 
 volumes:
   auth-db-data:
-    external: true
-    name: 5e8ef978c1bdb8d8abc9af56dc0009abaa4ddf550a77560baf90b726ab3b3a10
   task-db-data:
-    external: true
-    name: 09de193f7a3f24a00fcc385ddf032c41d1e0561637f41f8e7135866ab5c3ee62
 
 networks:
   taskflow-network:
-    external: true
-    name: taskflow-network
