@@ -50,7 +50,7 @@ services:
       options:
         awslogs-region: us-east-1
         awslogs-group: /taskflow/production/auth
-        awslogs-stream-prefix: auth-api
+        awslogs-stream: auth-api
         awslogs-create-group: "true"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
@@ -75,7 +75,7 @@ services:
       options:
         awslogs-region: us-east-1
         awslogs-group: /taskflow/production/task
-        awslogs-stream-prefix: task-api
+        awslogs-stream: task-api
         awslogs-create-group: "true"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
@@ -101,7 +101,7 @@ services:
       options:
         awslogs-region: us-east-1
         awslogs-group: /taskflow/production/nginx
-        awslogs-stream-prefix: nginx
+        awslogs-stream: nginx
         awslogs-create-group: "true"
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1/health"]
