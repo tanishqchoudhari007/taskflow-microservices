@@ -1,3 +1,4 @@
+
 services:
   auth-db:
     image: postgres:16
@@ -44,6 +45,13 @@ services:
         condition: service_healthy
     networks:
       - taskflow-network
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: us-east-1
+        awslogs-group: /taskflow/production/auth
+        awslogs-stream-prefix: auth-api
+        awslogs-create-group: "true"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 30s
@@ -62,6 +70,13 @@ services:
         condition: service_healthy
     networks:
       - taskflow-network
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: us-east-1
+        awslogs-group: /taskflow/production/task
+        awslogs-stream-prefix: task-api
+        awslogs-create-group: "true"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
       interval: 30s
@@ -81,6 +96,13 @@ services:
       - task-api
     networks:
       - taskflow-network
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: us-east-1
+        awslogs-group: /taskflow/production/nginx
+        awslogs-stream-prefix: nginx
+        awslogs-create-group: "true"
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1/health"]
       interval: 30s
