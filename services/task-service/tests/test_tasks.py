@@ -71,11 +71,14 @@ def create_task(client, project_id):
     )
 
 
-def test_health_check(client):
+def test_health_check(client, monkeypatch):
+    monkeypatch.setattr("app.main.engine", test_engine)
+
     response = client.get("/health")
 
     assert response.status_code == 200
     assert response.json()["status"] == "healthy"
+    assert response.json()["database"] == "connected"
 
 
 def test_create_project(client):
