@@ -4,6 +4,11 @@ services:
     image: postgres:16
     container_name: taskflow-auth-db
     restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
       POSTGRES_DB: auth_db
       POSTGRES_USER: ${POSTGRES_USER}
@@ -24,6 +29,11 @@ services:
     image: postgres:16
     container_name: taskflow-task-db
     restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
       POSTGRES_DB: task_db
       POSTGRES_USER: ${POSTGRES_USER}
@@ -46,14 +56,17 @@ services:
     image: taskflow-auth
     container_name: taskflow-auth-api
     restart: unless-stopped
-    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
-
     environment:
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@taskflow-auth-db:5432/auth_db
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
@@ -71,14 +84,17 @@ services:
     image: taskflow-task
     container_name: taskflow-task-api
     restart: unless-stopped
-    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
-
     environment:
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@taskflow-task-db:5432/task_db
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
@@ -94,6 +110,11 @@ services:
     image: nginx:alpine
     container_name: taskflow-nginx
     restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1/health"]
       interval: 30s

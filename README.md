@@ -11,10 +11,15 @@ A containerized task management application built with **Python, FastAPI, Postgr
 - Separate PostgreSQL databases for Auth and Task services
 - Docker-based microservices architecture
 - Nginx reverse proxy and API gateway
+- Database migrations using Alembic
+- Application and database health checks
 - Automated testing and Docker image publishing
 - Automated AWS deployment using GitHub Actions and AWS SSM
+- GitHub Actions authentication with AWS through OIDC
 - Deployment failure recovery using an application rollback mechanism
-- EC2 monitoring and CPU alerting through CloudWatch and SNS
+- Centralized application logging through Amazon CloudWatch
+- EC2 CPU, memory, and disk monitoring
+- CloudWatch alarms with email notifications through Amazon SNS
 
 ## Architecture
 
@@ -37,7 +42,14 @@ flowchart TB
         Task
         AuthDB
         TaskDB
+        Agent[CloudWatch Agent]
     end
+
+    Auth -.-> CloudWatch[Amazon CloudWatch]
+    Task -.-> CloudWatch
+    Nginx -.-> CloudWatch
+    Agent --> CloudWatch
+    CloudWatch --> SNS[Amazon SNS Alerts]
 ```
 
 ## Technology Stack
@@ -55,7 +67,8 @@ flowchart TB
 | Container Registry | GitHub Container Registry (GHCR) |
 | Cloud | AWS EC2 |
 | Deployment | AWS Systems Manager (SSM), GitHub OIDC |
-| Monitoring | Amazon CloudWatch, Amazon SNS |
+| Monitoring and Logging | Amazon CloudWatch, CloudWatch Agent |
+| Notifications | Amazon SNS |
 | Version Control | Git, GitHub |
 
 ## Project Structure
@@ -111,9 +124,10 @@ cd taskflow-microservices
 
 ### 2. Configure environment variables
 
-Copy the example environment file:
+Copy the example environment file.
 
 **PowerShell:**
+
 ```powershell
 Copy-Item .env.example .env
 ```
@@ -157,7 +171,11 @@ curl http://localhost:8080/health
 docker compose down
 ```
 
-Database volumes are retained when using this command. To remove the database volumes and their data as well, use `docker compose down -v`.
+Database volumes are retained when using this command. To remove the database volumes and their data as well, use:
+
+```bash
+docker compose down -v
+```
 
 ## API Reference
 
@@ -204,9 +222,9 @@ Project and task endpoints require JWT authentication. Users can access only pro
 - Auth Service and Task Service use separate PostgreSQL databases.
 - SQLAlchemy handles database interactions.
 - Alembic manages database schema migrations.
-- Docker Compose manages the application containers and their network.
+- Docker Compose manages application containers and their network.
 - Persistent named volumes retain database data across container restarts.
-- Health checks monitor database and application container health.
+- Health checks monitor application and database connectivity.
 - Nginx provides a single entry point and routes requests to the appropriate backend service.
 
 ### Local vs Production Configuration
@@ -271,7 +289,8 @@ The production application runs on an Ubuntu EC2 instance.
 | IAM and OIDC | Provides GitHub Actions access to AWS |
 | AWS Systems Manager | Executes remote deployment commands |
 | EBS volumes | Provides persistent instance storage |
-| CloudWatch | Monitors EC2 metrics |
+| CloudWatch | Collects application logs and infrastructure metrics |
+| CloudWatch Agent | Publishes EC2 memory and disk metrics |
 | SNS | Sends monitoring notifications |
 
 Security measures include:
@@ -280,16 +299,54 @@ Security measures include:
 - Backend APIs and databases are not publicly exposed.
 - Production environment variables are stored outside the Git repository.
 - IAM roles follow restricted permissions.
+- GitHub Actions uses OIDC instead of long-lived AWS access keys.
 - Nginx adds security response headers.
 - Nginx limits incoming request body size.
 
 ## Monitoring and Alerts
 
-Amazon CloudWatch monitors EC2 CPU utilization.
+Amazon CloudWatch provides infrastructure monitoring and centralized application log collection for the production environment.
 
-A CloudWatch alarm named `TaskFlow-High-CPU` monitors average CPU utilization and triggers when it exceeds 80% for the configured five-minute period.
+### CloudWatch Metrics
 
-Amazon SNS delivers email notifications when the alarm enters its alarm state.
+The CloudWatch Agent runs on the EC2 instance and publishes metrics to the `CWAgent` namespace.
+
+The following metrics are collected at 60-second intervals:
+
+| Metric | Description |
+|---|---|
+| `mem_used_percent` | EC2 memory utilization |
+| `disk_used_percent` | Root filesystem disk utilization |
+
+EC2 CPU utilization is monitored using native CloudWatch metrics.
+
+### Centralized Application Logging
+
+Docker uses the native `awslogs` logging driver to forward container logs directly to CloudWatch Logs.
+
+| Service | CloudWatch Log Group |
+|---|---|
+| Auth API | `/taskflow/production/auth` |
+| Task API | `/taskflow/production/task` |
+| Nginx | `/taskflow/production/nginx` |
+
+Application logs include request methods, paths, response status codes, and request processing durations. Nginx provides access and error logs.
+
+The CloudWatch Agent is used for EC2 metrics collection, while Docker handles application log forwarding.
+
+### CloudWatch Alarms
+
+Three CloudWatch alarms monitor production infrastructure:
+
+| Alarm | Metric | Threshold |
+|---|---|---|
+| `TaskFlow-High-CPU` | CPU utilization | Above 80% |
+| `TaskFlow-High-Memory` | Memory utilization | Above 80% |
+| `TaskFlow-High-Disk` | Disk utilization | Above 80% |
+
+The alarms use a five-minute evaluation period and notify through the `TaskFlow-Alerts` Amazon SNS topic.
+
+Amazon SNS delivers email notifications when an alarm enters its alarm state.
 
 ## Deployment Rollback
 
@@ -310,10 +367,9 @@ If a deployment command fails, the workflow attempts to:
 ## Future Improvements
 
 - Configure HTTPS using a custom domain and Let's Encrypt.
-- Introduce centralized application logging.
-- Add more comprehensive application and infrastructure monitoring.
 - Expand automated integration and deployment testing.
 - Explore infrastructure provisioning using Terraform.
+- Explore Kubernetes for container orchestration.
 
 ---
 
