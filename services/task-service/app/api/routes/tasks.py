@@ -44,6 +44,7 @@ def create_task(
         project_id=task.project_id,
         title=task.title,
         description=task.description,
+        status=task.status,
         assigned_to=task.assigned_to
     )
 

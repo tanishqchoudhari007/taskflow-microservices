@@ -7,6 +7,7 @@ class TaskCreate(BaseModel):
     title: str
     description: str | None = None
     project_id: int
+    status: str = "TODO"
     assigned_to: int | None = None
 
 
