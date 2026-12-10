@@ -1,6 +1,6 @@
 # TaskFlow Microservices
 
-A containerized task management application built with **Python, FastAPI, PostgreSQL, Docker, and Nginx**, deployed on AWS with an automated CI/CD pipeline using GitHub Actions, OIDC, and AWS Systems Manager.
+A full-stack task management application built with **Python, FastAPI, PostgreSQL, HTML, CSS, JavaScript, Docker, and Nginx**. It uses a microservices architecture with separate authentication and task services, and is deployed on AWS EC2 through an automated CI/CD pipeline using GitHub Actions, OIDC, and AWS Systems Manager.
 
 ## Features
 
@@ -8,9 +8,12 @@ A containerized task management application built with **Python, FastAPI, Postgr
 - Project creation and management
 - Task creation and management within projects
 - User-level access control for projects and tasks
+- Responsive web frontend with a dashboard
+- Project and task management through the web interface
+- Task status tracking (TODO, IN_PROGRESS, COMPLETED)
 - Separate PostgreSQL databases for Auth and Task services
 - Docker-based microservices architecture
-- Nginx reverse proxy and API gateway
+- Nginx reverse proxy, static frontend hosting, and API gateway
 - Database migrations using Alembic
 - Application and database health checks
 - Automated testing and Docker image publishing
@@ -25,10 +28,13 @@ A containerized task management application built with **Python, FastAPI, Postgr
 
 ```mermaid
 flowchart TB
-    User[Client]
-    Nginx[Nginx API Gateway]
+    User[User / Browser]
+    Nginx[Nginx - Frontend Hosting and API Gateway]
+    Frontend[HTML CSS JavaScript Frontend]
 
     User --> Nginx
+    Nginx -->|Static files| Frontend
+    User -->|API Requests| Nginx
 
     Nginx -->|/api/auth/*| Auth[Auth Service - FastAPI]
     Nginx -->|/api/projects/* and /api/tasks/*| Task[Task Service - FastAPI]
@@ -38,6 +44,7 @@ flowchart TB
 
     subgraph AWS EC2
         Nginx
+        Frontend
         Auth
         Task
         AuthDB
@@ -56,13 +63,14 @@ flowchart TB
 
 | Category | Technologies |
 |---|---|
+| Frontend | HTML, CSS, JavaScript |
 | Backend | Python, FastAPI |
 | Database | PostgreSQL 16 |
 | ORM | SQLAlchemy |
 | Authentication | JWT, password hashing |
 | Database migrations | Alembic |
 | Containers | Docker, Docker Compose |
-| API Gateway | Nginx |
+| API Gateway and Static Hosting | Nginx |
 | CI/CD | GitHub Actions |
 | Container Registry | GitHub Container Registry (GHCR) |
 | Cloud | AWS EC2 |
@@ -80,6 +88,11 @@ taskflow-microservices/
 │   └── workflows/
 │       ├── ci.yml
 │       └── deploy.yml
+│
+├── frontend/
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
 │
 ├── nginx/
 │   └── nginx.conf
@@ -151,9 +164,19 @@ Never commit your actual `.env` file or production secrets.
 docker compose up --build -d
 ```
 
-This starts the Auth service, Task service, their PostgreSQL databases, and the Nginx gateway.
+This starts the Auth service, Task service, their PostgreSQL databases, and the Nginx gateway. Nginx also serves the frontend files.
 
-### 4. Verify the services
+### 4. Access the application
+
+Open the frontend in your browser:
+
+```text
+http://localhost:8080
+```
+
+You can register an account, sign in, create projects, manage tasks, and update task statuses through the web interface.
+
+### 5. Verify the services
 
 ```bash
 docker compose ps
@@ -165,7 +188,7 @@ Check the health endpoint:
 curl http://localhost:8080/health
 ```
 
-### 5. Stop the application
+### 6. Stop the application
 
 ```bash
 docker compose down
@@ -225,7 +248,7 @@ Project and task endpoints require JWT authentication. Users can access only pro
 - Docker Compose manages application containers and their network.
 - Persistent named volumes retain database data across container restarts.
 - Health checks monitor application and database connectivity.
-- Nginx provides a single entry point and routes requests to the appropriate backend service.
+- Nginx serves the frontend and provides a single entry point for API requests, routing them to the appropriate backend service.
 
 ### Local vs Production Configuration
 
